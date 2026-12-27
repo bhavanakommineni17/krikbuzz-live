@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './pages/LandingPage';
+import MatchesPage from './pages/MatchesPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import LiveMatchPage from './pages/LiveMatchPage';
@@ -24,6 +25,7 @@ export default function App() {
           <MainLayout>
             <Routes>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/matches" element={<MatchesPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/match/:id" element={<LiveMatchPage />} />

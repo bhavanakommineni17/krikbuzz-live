@@ -27,7 +27,7 @@ export default function SignupPage() {
     try {
       await signup(name.trim(), email.trim(), password);
       toast.success('Account created! Welcome to Krikbuzz Live.');
-      navigate('/match/demo');
+      navigate('/matches');
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not create account'));
     } finally {

@@ -2,6 +2,8 @@ package com.krikbuzz.live.controller;
 
 import com.krikbuzz.live.dto.AiDtos.InningsSummaryDto;
 import com.krikbuzz.live.dto.MatchDtos.*;
+import com.krikbuzz.live.dto.MatchFeedDtos.MatchFeedResponse;
+import com.krikbuzz.live.service.CricketApiService;
 import com.krikbuzz.live.service.MatchService;
 import com.krikbuzz.live.simulator.CricketSimulatorService;
 import org.springframework.http.ResponseEntity;
@@ -16,10 +18,12 @@ import java.util.Map;
 public class MatchController {
     private final MatchService matchService;
     private final CricketSimulatorService simulatorService;
-    public MatchController(MatchService matchService, CricketSimulatorService simulatorService) {
-        this.matchService = matchService; this.simulatorService = simulatorService;
+    private final CricketApiService cricketApiService;
+    public MatchController(MatchService matchService, CricketSimulatorService simulatorService, CricketApiService cricketApiService) {
+        this.matchService = matchService; this.simulatorService = simulatorService; this.cricketApiService = cricketApiService;
     }
     @GetMapping public List<MatchSummaryDto> listMatches() { return matchService.listMatches(); }
+    @GetMapping("/feed") public MatchFeedResponse getFeed() { return cricketApiService.getMatchFeed(); }
     @GetMapping("/{id}") public MatchSummaryDto getMatch(@PathVariable("id") String id) { return matchService.getMatch(id); }
     @GetMapping("/{id}/balls") public BallsResponse getBalls(@PathVariable("id") String id, @RequestParam(name = "since", defaultValue = "0") long since) {
         return new BallsResponse(matchService.getBallsSince(id, since));

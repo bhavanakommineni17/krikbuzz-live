@@ -48,8 +48,14 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
                     "type", "connected", "matchId", matchId, "since", since,
                     "highWaterMark", hwm, "timestamp", Instant.now().toString())));
             if (since < hwm) {
-                List<BallEventDto> missed = matchService.getBallsSince(matchId, since);
-                for (BallEventDto ball : missed) {
+                // Cap initial replay when a client starts far behind (e.g. since=0 after 400+ balls)
+                // so the bounded outbound queue never overflows and disconnects the socket.
+                int maxInitialReplay = Math.max(32, broadcaster.getMaxQueueSize() - 64);
+                long effectiveSince = (since == 0L && hwm > maxInitialReplay) ? (hwm - maxInitialReplay) : since;
+                List<BallEventDto> missed = matchService.getBallsSince(matchId, effectiveSince);
+                int startIdx = Math.max(0, missed.size() - maxInitialReplay);
+                for (int i = startIdx; i < missed.size(); i++) {
+                    BallEventDto ball = missed.get(i);
                     if (ball.seq() <= hwm) client.sendReplayBall(ball.seq(), objectMapper.writeValueAsString(ball));
                 }
             }

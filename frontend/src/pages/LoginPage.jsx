@@ -25,7 +25,7 @@ export default function LoginPage() {
     try {
       const user = await login(email.trim(), password);
       toast.success(`Welcome back, ${user.name}!`);
-      navigate(user.role === 'admin' ? '/admin' : '/match/demo');
+      navigate(user.role === 'admin' ? '/admin' : '/matches');
     } catch (err) {
       setError(extractErrorMessage(err, 'Invalid email or password'));
     } finally {

@@ -11,6 +11,7 @@ import {
   Moon,
   LogOut,
   Home,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -22,6 +23,7 @@ export default function MainLayout({ children }) {
   const navigate = useNavigate();
 
   const navItems = [
+    { to: '/matches', label: 'Matches', icon: LayoutGrid },
     { to: '/match/demo', label: 'Live', icon: Radio },
     { to: '/match/demo/scorecard', label: 'Scorecard', icon: ClipboardList },
     { to: '/match/demo/predictions', label: 'Predictions', icon: Target },
@@ -32,10 +34,10 @@ export default function MainLayout({ children }) {
 
   const mobileNav = [
     { to: '/', label: 'Home', icon: Home },
+    { to: '/matches', label: 'Matches', icon: LayoutGrid },
     { to: '/match/demo', label: 'Live', icon: Radio },
     { to: '/match/demo/predictions', label: 'Predict', icon: Target },
     { to: '/match/demo/chat', label: 'Chat', icon: MessageSquare },
-    { to: '/match/demo/ask', label: 'Ask AI', icon: Sparkles },
   ];
 
   const handleLogout = () => {

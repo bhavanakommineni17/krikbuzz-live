@@ -1,19 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Radio, ShieldCheck, Sparkles, Target, MessageSquare, Zap, ArrowRight } from 'lucide-react';
 import api from '../services/api';
+import MatchCard from '../components/MatchCard';
+import { deduplicateMatches, computeCounts, normalizeLegacyMatch } from '../utils/matchCategorizer';
 
 export default function LandingPage() {
-  const [match, setMatch] = useState(null);
+  const [matches, setMatches] = useState([]);
+  const [externalApi, setExternalApi] = useState(null);
+
+  const loadMatches = useCallback(async () => {
+    try {
+      let feed;
+      try {
+        const res = await api.get('/api/matches/feed');
+        feed = res.data;
+      } catch (err) {
+        if (err?.response?.status === 404 || err?.response?.status === 403) {
+          const legacy = await api.get('/api/matches');
+          feed = { matches: (legacy.data || []).map(normalizeLegacyMatch), externalApi: null };
+        } else {
+          return;
+        }
+      }
+      setMatches(deduplicateMatches(feed?.matches || []));
+      setExternalApi(feed?.externalApi || null);
+    } catch {
+      // Non-fatal on landing page
+    }
+  }, []);
 
   useEffect(() => {
-    api.get('/api/matches')
-      .then((res) => {
-        const list = res.data || [];
-        setMatch(list.find((m) => m.id === 'demo') || list[0] || null);
-      })
-      .catch(() => {});
-  }, []);
+    loadMatches();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadMatches();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [loadMatches]);
+
+  const featured = useMemo(() => matches.find((m) => m.interactive) || matches[0] || null, [matches]);
+  const counts = useMemo(() => computeCounts(matches), [matches]);
+  const featuredScore = featured?.scores?.[0];
 
   const features = [
     { icon: Radio, title: 'Sub-Second WebSocket', desc: 'Native WebSocket streaming with sequence-cursor reconnect replay so you never miss a ball.' },
@@ -23,8 +50,6 @@ export default function LandingPage() {
     { icon: Zap, title: 'Async AI Commentary', desc: 'Live scores never wait on LLMs. Factual commentary streams immediately, AI upgrades in place.' },
     { icon: ShieldCheck, title: 'Production Security', desc: 'JWT auth, BCrypt hashing, server-side fan/admin RBAC, and transactional MySQL persistence.' },
   ];
-
-  const score = match?.currentScore;
 
   return (
     <div className="space-y-12 py-4">
@@ -38,21 +63,21 @@ export default function LandingPage() {
             Every ball. <span className="text-emerald-500">Under a second.</span> Zero missed deliveries.
           </h1>
           <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl">
-            Follow our continuously simulated India vs Australia T20 match with native WebSocket updates,
-            network-drop replay recovery, live over predictions, moderated fan chat, and grounded Gemini AI insights.
+            Browse live, upcoming, and completed cricket matches alongside our continuously simulated Match Centre
+            with native WebSocket updates, over predictions, moderated fan chat, and grounded Gemini AI insights.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
-              to="/match/demo"
+              to="/matches"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-navy-950 font-bold transition-colors shadow-sm"
             >
-              Join Live Match <ArrowRight className="w-4 h-4" />
+              Browse All Matches <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              to="/signup"
+              to="/match/demo"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-navy-800 font-semibold transition-colors"
             >
-              Create Fan Account
+              Open Demo Live Match
             </Link>
           </div>
         </div>
@@ -61,39 +86,50 @@ export default function LandingPage() {
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 shadow-lg p-6 space-y-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-500">
-                Simulated Match Live
+                {featured?.simulated ? 'Simulated Match Live' : featured?.status || 'Match Centre'}
               </span>
               <span className="text-xs font-mono text-slate-500">
-                {match ? `seq #${match.lastSeq}` : 'Connecting...'}
+                {featured?.lastSeq != null ? `seq #${featured.lastSeq}` : `${counts.all} match(es)`}
               </span>
             </div>
             <div>
               <div className="text-sm text-slate-500 dark:text-slate-400 font-medium">
-                {match?.title || 'India vs Australia — Simulated T20'}
+                {featured?.title || 'Connecting to match feed...'}
               </div>
               <div className="mt-2 flex items-baseline gap-3">
                 <span className="text-4xl font-extrabold tabular-nums">
-                  {score ? `${score.battingTeamShort} ${score.runs}/${score.wickets}` : 'IND —/—'}
+                  {featuredScore ? `${featured.teamA?.shortName || ''} ${featuredScore.runs}/${featuredScore.wickets}` : '—/—'}
                 </span>
                 <span className="text-lg font-semibold text-slate-500 tabular-nums">
-                  {score ? `(${score.overs} ov)` : ''}
+                  {featuredScore?.overs != null ? `(${featuredScore.overs} ov)` : ''}
                 </span>
               </div>
-              {score && (
+              {featured?.statusText && (
                 <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  CRR: <strong className="text-slate-900 dark:text-slate-100">{Number(score.currentRunRate).toFixed(2)}</strong>
-                  {score.target != null && (
-                    <> • Target: <strong className="text-slate-900 dark:text-slate-100">{score.target}</strong></>
-                  )}
+                  {featured.statusText}
                 </div>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-center text-xs">
+              <div className="p-2 rounded-lg bg-slate-50 dark:bg-navy-800">
+                <div className="font-extrabold text-rose-500 tabular-nums">{counts.live}</div>
+                <div className="text-slate-500">Live</div>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 dark:bg-navy-800">
+                <div className="font-extrabold text-blue-500 tabular-nums">{counts.upcoming}</div>
+                <div className="text-slate-500">Upcoming</div>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 dark:bg-navy-800">
+                <div className="font-extrabold text-slate-500 dark:text-slate-300 tabular-nums">{counts.completed}</div>
+                <div className="text-slate-500">Completed</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
               <Link
-                to="/match/demo"
+                to="/matches"
                 className="text-center py-2.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold text-sm hover:bg-emerald-500/25 transition-colors"
               >
-                Open Match Centre
+                All Matches
               </Link>
               <Link
                 to="/match/demo/predictions"
@@ -102,12 +138,32 @@ export default function LandingPage() {
                 Make Prediction
               </Link>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Note: This is a continuously simulated T20 fixture generated by the Krikbuzz Live backend engine, not a real-world match.
-            </p>
           </div>
         </div>
       </section>
+
+      {matches.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-extrabold">Active & Scheduled Matches</h2>
+              {externalApi?.status === 'NOT_CONFIGURED' && (
+                <p className="text-xs text-amber-600 dark:text-amber-300 mt-0.5">
+                  External cricket API key not configured yet — showing internal simulated match only.
+                </p>
+              )}
+            </div>
+            <Link to="/matches" className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1">
+              View all <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {matches.slice(0, 6).map((m) => (
+              <MatchCard key={m.id} match={m} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {features.map((f) => {

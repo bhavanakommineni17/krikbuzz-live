@@ -87,3 +87,9 @@ krikbuzz:
   websocket:
     max-queue-size: 256
     heartbeat-interval-ms: 25000
+  cricket-api:
+    enabled: ${CRICKET_API_ENABLED:true}
+    key: ${CRICKET_API_KEY:}
+    base-url: ${CRICKET_API_BASE_URL:https://api.cricapi.com/v1}
+    cache-ttl-seconds: ${CRICKET_API_CACHE_SECONDS:30}
+    timeout-ms: ${CRICKET_API_TIMEOUT_MS:8000}
