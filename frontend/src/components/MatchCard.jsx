@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, ArrowRight, Radio, CheckCircle2, Clock } from 'lucide-react';
+import { Calendar, MapPin, ArrowRight, Radio, CheckCircle2, Clock, Bell, BellRing } from 'lucide-react';
 import { formatMatchStart } from '../utils/matchCategorizer';
+import { formatCountdown } from '../utils/matchAlarms';
 
 function statusStyle(status) {
   if (status === 'LIVE') {
@@ -38,13 +39,20 @@ function categoryBadge(match) {
   return parts;
 }
 
-export default function MatchCard({ match, onSelect }) {
+export default function MatchCard({ match, onSelect, alarm, onOpenAlarm, nowMs }) {
   const st = statusStyle(match.status);
   const tags = categoryBadge(match);
   const scores = Array.isArray(match.scores) ? match.scores : [];
+  const isUpcoming = match.status === 'UPCOMING';
 
-  const body = (
-    <div className="h-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 p-5 flex flex-col gap-4 hover:border-emerald-500/50 transition-colors shadow-sm">
+  const handleAlarmClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onOpenAlarm?.(match);
+  };
+
+  const innerContent = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.badge}`}>
@@ -134,45 +142,69 @@ export default function MatchCard({ match, onSelect }) {
               <MapPin className="w-3 h-3 shrink-0" /> {match.venue}
             </span>
           )}
-          {match.startTime && match.status === 'UPCOMING' && (
+          {match.startTime && isUpcoming && (
             <span className="inline-flex items-center gap-1">
               <Calendar className="w-3 h-3 shrink-0" /> {formatMatchStart(match.startTime)}
+              {nowMs ? ` • ${formatCountdown(match.startTime, nowMs)}` : ''}
             </span>
           )}
         </div>
         <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-          {match.interactive ? 'Live Centre' : 'Details'} <ArrowRight className="w-3.5 h-3.5" />
+          {match.interactive ? 'Live Centre' : match.status === 'COMPLETED' ? 'Score' : 'Details'} <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
-    </div>
+    </>
   );
 
-  if (match.interactive) {
-    return (
-      <Link to={`/match/${match.id}`} className="block h-full focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-2xl">
-        {body}
-      </Link>
-    );
-  }
-
-  if (!onSelect) {
-    return (
-      <Link
-        to={`/matches?matchId=${encodeURIComponent(match.id)}`}
-        className="block h-full focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-2xl"
-      >
-        {body}
-      </Link>
-    );
-  }
-
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(match)}
-      className="block w-full h-full text-left focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-2xl"
-    >
-      {body}
-    </button>
+    <div className="h-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 flex flex-col hover:border-emerald-500/50 transition-colors shadow-sm overflow-hidden">
+      {match.interactive ? (
+        <Link
+          to={`/match/${match.id}`}
+          className="flex-1 p-5 flex flex-col gap-4 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-t-2xl"
+        >
+          {innerContent}
+        </Link>
+      ) : onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(match)}
+          className="flex-1 w-full p-5 flex flex-col gap-4 text-left focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-t-2xl"
+        >
+          {innerContent}
+        </button>
+      ) : (
+        <Link
+          to={`/matches?matchId=${encodeURIComponent(match.id)}`}
+          className="flex-1 p-5 flex flex-col gap-4 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-t-2xl"
+        >
+          {innerContent}
+        </Link>
+      )}
+
+      {isUpcoming && onOpenAlarm && (
+        <div className="px-5 py-2.5 bg-slate-50 dark:bg-navy-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            {alarm
+              ? alarm.minutesBefore === 0
+                ? 'Alarm set for match start'
+                : `Alarm set • ${alarm.minutesBefore}m before`
+              : 'Get notified before start'}
+          </span>
+          <button
+            type="button"
+            onClick={handleAlarmClick}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors shrink-0 ${
+              alarm
+                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/30'
+                : 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 hover:bg-blue-500/25'
+            }`}
+          >
+            {alarm ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+            {alarm ? 'Alarm Set' : 'Set Alarm'}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

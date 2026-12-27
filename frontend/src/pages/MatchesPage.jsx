@@ -1,7 +1,21 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RefreshCw, Search, Info, AlertTriangle, X, MapPin, Calendar, Trophy } from 'lucide-react';
+import {
+  RefreshCw,
+  Search,
+  Info,
+  AlertTriangle,
+  X,
+  MapPin,
+  Calendar,
+  Trophy,
+  Bell,
+  BellRing,
+  Trash2,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
 import api, { extractErrorMessage } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import MatchCard from '../components/MatchCard';
 import {
   deduplicateMatches,
@@ -10,6 +24,15 @@ import {
   normalizeLegacyMatch,
   formatMatchStart,
 } from '../utils/matchCategorizer';
+import {
+  ALARM_OPTIONS,
+  loadAlarms,
+  saveAlarms,
+  createAlarm,
+  findDueAlarms,
+  formatCountdown,
+  playAlarmChime,
+} from '../utils/matchAlarms';
 
 const STATUS_TABS = [
   { key: 'ALL', label: 'All Matches' },
@@ -29,6 +52,9 @@ const CATEGORY_FILTERS = [
 ];
 
 export default function MatchesPage() {
+  const { user } = useAuth();
+  const userId = user?.id || null;
+
   const [matches, setMatches] = useState([]);
   const [externalApi, setExternalApi] = useState(null);
   const [statusTab, setStatusTab] = useState('ALL');
@@ -39,7 +65,88 @@ export default function MatchesPage() {
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const [selectedMatch, setSelectedMatch] = useState(null);
+  const [alarmMatch, setAlarmMatch] = useState(null);
+  const [alarms, setAlarms] = useState(() => loadAlarms(userId));
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    setAlarms(loadAlarms(userId));
+  }, [userId]);
+
+  const persistAlarms = useCallback(
+    (next) => {
+      setAlarms(next);
+      saveAlarms(next, userId);
+    },
+    [userId]
+  );
+
+  // Live countdown ticker & alarm trigger check every second
+  useEffect(() => {
+    const tick = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      setAlarms((prev) => {
+        const due = findDueAlarms(prev, current);
+        if (due.length === 0) return prev;
+        due.forEach((alarm) => {
+          playAlarmChime();
+          const msg =
+            alarm.minutesBefore === 0
+              ? `Match starting now: ${alarm.title}`
+              : `Match starts in ${alarm.minutesBefore} min: ${alarm.title}`;
+          toast.success(msg, { icon: '🔔', duration: 8000 });
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification('Match Alarm — Krikbuzz Live', { body: msg });
+            } catch {
+              // Ignore notification error
+            }
+          }
+        });
+        const dueIds = new Set(due.map((d) => d.matchId));
+        const updated = prev.map((a) => (dueIds.has(a.matchId) ? { ...a, triggered: true } : a));
+        saveAlarms(updated, userId);
+        return updated;
+      });
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [userId]);
+
+  const handleSetAlarm = async (match, minutesBefore) => {
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // Proceed with in-app toast & audio chime even if notifications denied
+      }
+    }
+    const alarm = createAlarm(match, minutesBefore, Date.now());
+    const next = [...alarms.filter((a) => a.matchId !== match.id), alarm];
+    persistAlarms(next);
+    setAlarmMatch(null);
+    const label = minutesBefore === 0 ? 'match start' : `${minutesBefore} min before start`;
+    toast.success(`Alarm set for ${label}!`, { icon: '🔔' });
+  };
+
+  const handleRemoveAlarm = (matchId) => {
+    const next = alarms.filter((a) => a.matchId !== matchId);
+    persistAlarms(next);
+    setAlarmMatch(null);
+    toast('Match alarm removed');
+  };
+
+  const alarmsByMatchId = useMemo(() => {
+    const map = new Map();
+    for (const a of alarms) map.set(a.matchId, a);
+    return map;
+  }, [alarms]);
+
+  const activeAlarms = useMemo(
+    () => [...alarms].filter((a) => !a.triggered).sort((a, b) => (a.triggerAtMs || 0) - (b.triggerAtMs || 0)),
+    [alarms]
+  );
 
   const fetchMatches = useCallback(async ({ silent = false } = {}) => {
     if (silent) setRefreshing(true);
@@ -51,7 +158,6 @@ export default function MatchesPage() {
         const res = await api.get('/api/matches/feed');
         feedData = res.data;
       } catch (feedErr) {
-        // Backwards-compatible fallback if talking to an older backend without /feed
         if (feedErr?.response?.status === 404 || feedErr?.response?.status === 403) {
           const legacyRes = await api.get('/api/matches');
           const list = Array.isArray(legacyRes.data) ? legacyRes.data.map(normalizeLegacyMatch) : [];
@@ -129,7 +235,11 @@ export default function MatchesPage() {
   };
 
   const showApiNotice =
-    externalApi && (externalApi.status === 'NOT_CONFIGURED' || externalApi.status === 'RATE_LIMITED' || externalApi.status === 'ERROR' || externalApi.status === 'DISABLED');
+    externalApi &&
+    (externalApi.status === 'NOT_CONFIGURED' ||
+      externalApi.status === 'RATE_LIMITED' ||
+      externalApi.status === 'ERROR' ||
+      externalApi.status === 'DISABLED');
 
   return (
     <div className="space-y-6">
@@ -137,7 +247,7 @@ export default function MatchesPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Cricket Matches</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Live, upcoming, and completed fixtures auto-refreshing every 30 seconds.
+            Live & completed match scores, plus upcoming fixtures with custom start-time alarms.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -181,11 +291,51 @@ export default function MatchesPage() {
             <p className="opacity-90 leading-relaxed">
               {externalApi.message}{' '}
               {externalApi.status === 'NOT_CONFIGURED' && (
-                <>To display real-world international, domestic, league, men&apos;s and women&apos;s matches, set <code>CRICKET_API_KEY</code> on the backend server (never in frontend code).</>
+                <>
+                  To display real-world live, upcoming (with alarms), and completed match scores, set{' '}
+                  <code>CRICKET_API_KEY</code> on the backend server (never in frontend code).
+                </>
               )}
             </p>
           </div>
         </div>
+      )}
+
+      {activeAlarms.length > 0 && (
+        <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2">
+              <BellRing className="w-4 h-4" /> Active Match Alarms ({activeAlarms.length})
+            </h2>
+            <span className="text-[11px] text-amber-700/80 dark:text-amber-300/80">
+              Alerts fire while this app is open in your browser
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {activeAlarms.map((a) => (
+              <div
+                key={a.matchId}
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/80 dark:bg-navy-900/80 border border-amber-500/25 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold truncate">{a.title}</div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    {a.minutesBefore === 0 ? 'At start' : `${a.minutesBefore}m before`}
+                    {a.triggerAtMs ? ` • ${formatCountdown(a.triggerAtMs, nowMs)}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove alarm for ${a.title}`}
+                  onClick={() => handleRemoveAlarm(a.matchId)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       <div className="space-y-3">
@@ -269,7 +419,8 @@ export default function MatchesPage() {
           {['LIVE', 'UPCOMING', 'COMPLETED'].map((section) => {
             const list = grouped[section];
             if (!list.length) return null;
-            const heading = section === 'LIVE' ? 'Live Matches' : section === 'UPCOMING' ? 'Upcoming Matches' : 'Completed Matches';
+            const heading =
+              section === 'LIVE' ? 'Live Matches' : section === 'UPCOMING' ? 'Upcoming Matches' : 'Completed Matches';
             return (
               <section key={section} className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -280,7 +431,14 @@ export default function MatchesPage() {
                 </div>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {list.map((m) => (
-                    <MatchCard key={m.id} match={m} onSelect={setSelectedMatch} />
+                    <MatchCard
+                      key={m.id}
+                      match={m}
+                      onSelect={setSelectedMatch}
+                      alarm={alarmsByMatchId.get(m.id)}
+                      onOpenAlarm={setAlarmMatch}
+                      nowMs={nowMs}
+                    />
                   ))}
                 </div>
               </section>
@@ -290,11 +448,19 @@ export default function MatchesPage() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((m) => (
-            <MatchCard key={m.id} match={m} onSelect={setSelectedMatch} />
+            <MatchCard
+              key={m.id}
+              match={m}
+              onSelect={setSelectedMatch}
+              alarm={alarmsByMatchId.get(m.id)}
+              onOpenAlarm={setAlarmMatch}
+              nowMs={nowMs}
+            />
           ))}
         </div>
       )}
 
+      {/* Match Details Modal (scores for completed & live, alarm action for upcoming) */}
       {selectedMatch && (
         <div
           role="dialog"
@@ -337,7 +503,9 @@ export default function MatchesPage() {
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-100 dark:bg-navy-800 text-sm text-slate-600 dark:text-slate-300">
-                No scorecard figures posted by the API yet.
+                {selectedMatch.status === 'UPCOMING'
+                  ? 'Match has not started yet. Set an alarm below to get notified!'
+                  : 'No scorecard figures posted by the API yet.'}
               </div>
             )}
 
@@ -358,6 +526,103 @@ export default function MatchesPage() {
                 </div>
               )}
             </div>
+
+            {selectedMatch.status === 'UPCOMING' && (
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setAlarmMatch(selectedMatch)}
+                  className="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  {alarmsByMatchId.has(selectedMatch.id) ? (
+                    <>
+                      <BellRing className="w-4 h-4" /> Manage Match Alarm
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="w-4 h-4" /> Set Match Alarm
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Set / Manage Upcoming Match Alarm Modal */}
+      {alarmMatch && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setAlarmMatch(null)}
+        >
+          <div
+            className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5" /> Match Reminder Alarm
+                </div>
+                <h2 className="text-lg font-extrabold mt-1">{alarmMatch.title}</h2>
+                {alarmMatch.startTime && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Starts {formatMatchStart(alarmMatch.startTime)} ({formatCountdown(alarmMatch.startTime, nowMs)})
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Close alarm dialog"
+                onClick={() => setAlarmMatch(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-navy-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Notify me:
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {ALARM_OPTIONS.map((opt) => {
+                  const existing = alarmsByMatchId.get(alarmMatch.id);
+                  const selected = existing && existing.minutesBefore === opt.minutesBefore;
+                  return (
+                    <button
+                      key={opt.minutesBefore}
+                      type="button"
+                      onClick={() => handleSetAlarm(alarmMatch, opt.minutesBefore)}
+                      className={`px-3 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
+                        selected
+                          ? 'bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300'
+                          : 'bg-slate-50 dark:bg-navy-800 border-slate-200 dark:border-slate-700 hover:border-blue-500'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {alarmsByMatchId.has(alarmMatch.id) && (
+              <button
+                type="button"
+                onClick={() => handleRemoveAlarm(alarmMatch.id)}
+                className="w-full py-2 rounded-xl border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" /> Cancel Alarm
+              </button>
+            )}
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Alarms are saved locally on this device and trigger a sound chime, in-app alert, and browser notification when permitted.
+            </p>
           </div>
         </div>
       )}
