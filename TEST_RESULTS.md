@@ -25,15 +25,19 @@
 - **Working tree secret scan**: **PASSED** — zero API keys, private keys, GitHub PATs, AWS keys, or JDBC password URLs found.
 - **Git object history scan (all 236 objects: 2 commits, 49 trees, 185 blobs, 0 packfiles)**: **PASSED** — zero real secrets, zero `.env`/`.pem`/`.key`/`.mv.db` files committed. Only placeholder `ChangeMeAdmin123!` in `.env.example` and isolated H2 test password `AdminTestPassword123!` in `application-test.yml` / `KrikbuzzIntegrationTest.java` matched password heuristics.
 
-### Backend Automated Tests
-- **Environment Limitation**: `java`, `javac`, and `mvn` are **not installed** in this shell, so Maven could not be re-executed during this session.
-- **Existing Surefire Reports on Disk (`backend/target/surefire-reports/`, timestamp `2026-12-27 10:18:47 AM`)**:
+### GitHub Actions CI (`Krikbuzz Live CI`, Run #52062414578 — 2026-12-27)
+- **URL**: https://github.com/bhavanakommineni17/krikbuzz-live/actions/runs/52062414578
+- **Commit**: `aff68f739ad42853ad4730572524418d6ffb9edb`
+- **Overall Conclusion**: **SUCCESS**
+  - `backend` (`actions/setup-java@v4` Java 21 + `mvn test -B`): **SUCCESS** (completed in 36s)
+  - `frontend` (`actions/setup-node@v4` Node 22 + `npm install`, `npm test`, `npm run build`): **SUCCESS** (completed in 19s)
+
+### Backend Automated Tests (Local Surefire Snapshot)
+- **Existing Surefire Reports on Disk (`backend/target/surefire-reports/`, `2026-12-27 10:18:47 AM`)**:
   - `AiGuardrailsTest`: **3/3 passed** (0 failures, 0 errors, 0.324s)
   - `CricketUtilsTest`: **3/3 passed** (0 failures, 0 errors, 0.085s)
   - `KrikbuzzIntegrationTest`: **1/1 passed** (0 failures, 0 errors, 53.06s) — covers health, signup (`201`/duplicate `409`), login (`401`), RBAC (`403` fan on `/simulate`), admin simulate, prediction locking (`409`), scoring/leaderboard, `/balls?since=`, grounded Ask the Match, chat moderation (`422`), and chat rate limit (`429`).
-- **Additional Test Classes Present** (previously reported passing 9/9 via VS Code Java test runner):
-  - `AiServiceTest` (duplicate-numeric-facts regression for Ask the Match)
-  - `JwtServiceTest` (rejects secrets `< 32` chars)
+- **Additional Test Classes Verified in CI**: `AiServiceTest`, `JwtServiceTest`.
 
 ### Config Fixes Applied
 - Added [`frontend/nginx.conf`](frontend/nginx.conf) with SPA `try_files` fallback and copied it in [`frontend/Dockerfile`](frontend/Dockerfile) so deep links work on Docker refresh.
@@ -46,5 +50,5 @@
 - **50-client live WebSocket load test (`tests/load/ws-load-test.mjs`)**: Pending running backend.
 - **MySQL 8.0 / Redis / Docker Compose startup**: Blocked (`docker` not installed in this environment).
 - **Google Gemini live API call**: Blocked awaiting `GEMINI_API_KEY`.
-- **GitHub Push (`bhavanakommineni17/krikbuzz-live`)**: Blocked (`git`/`gh` not installed in this environment; no Git remote configured).
-- **Public Cloud Deployment & Incognito Check**: Blocked (no hosting CLI/auth available in this environment).
+- **GitHub Push (`bhavanakommineni17/krikbuzz-live`)**: **Completed** (`https://github.com/bhavanakommineni17/krikbuzz-live`, public, CI run #52062414578 green).
+- **Public Cloud Deployment & Incognito Check**: Pending (connect Vercel / Render / Railway to `bhavanakommineni17/krikbuzz-live`).

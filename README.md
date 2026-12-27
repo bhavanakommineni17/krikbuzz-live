@@ -6,7 +6,7 @@ Krikbuzz Live is a full-stack, real-time cricket match centre featuring a contin
 >
 > **Deployment URL**: Not deployed yet (awaiting hosting credentials/CLI tooling in this environment — see [Status Summary](#feature-implementation-status)).
 >
-> **GitHub Repository URL**: [bhavanakommineni17/krikbuzz-live](https://github.com/bhavanakommineni17/krikbuzz-live) (target URL; remote is not configured and push could not be executed in this environment because `git` / `gh` are not installed).
+> **GitHub Repository URL**: [https://github.com/bhavanakommineni17/krikbuzz-live](https://github.com/bhavanakommineni17/krikbuzz-live) (public repository, branch `main`, CI passing — [run #52062414578](https://github.com/bhavanakommineni17/krikbuzz-live/actions/runs/52062414578)).
 
 ---
 
@@ -231,8 +231,9 @@ node tests/load/ws-load-test.mjs --url ws://localhost:5000 --matchId demo --clie
 See [`TEST_RESULTS.md`](TEST_RESULTS.md) for the complete log. Summary of **actually verified** results:
 - **Frontend Vitest (`npm --prefix frontend test`) — PASSED (2026-12-27)**: `2 passed (2)` test files, `4 passed (4)` tests (`formatters.test.js`, `liveFeed.test.js`).
 - **Frontend Production Build (`npm --prefix frontend run build`) — PASSED (2026-12-27)**: Built cleanly with Vite 6.4.6 (`2077 modules`, `dist/assets/index-ClzwfEBr.js` 728.86 kB / gzip 213.13 kB).
-- **Backend Automated Tests (prior surefire reports on disk, 2026-12-27)**: `AiGuardrailsTest` (3/3 passed), `CricketUtilsTest` (3/3 passed), `KrikbuzzIntegrationTest` (1/1 passed). *Note: Maven/JDK 21 are not installed in this execution environment, so the backend suite could not be re-executed during this session.*
-- **50-Client Live WS Load Test & Docker/MySQL Runtime**: Not executed in this environment (requires running backend / Docker daemon).
+- **Backend Automated Tests (`mvn test -B` on GitHub Actions, Java 21) — PASSED (2026-12-27)**: [CI Run #52062414578](https://github.com/bhavanakommineni17/krikbuzz-live/actions/runs/52062414578/job/160978267056) succeeded in 36s (`AiGuardrailsTest`, `AiServiceTest`, `CricketUtilsTest`, `JwtServiceTest`, `KrikbuzzIntegrationTest`).
+- **Frontend CI (`npm install`, `npm test`, `npm run build` on GitHub Actions, Node 22) — PASSED (2026-12-27)**: [CI Run #52062414578](https://github.com/bhavanakommineni17/krikbuzz-live/actions/runs/52062414578/job/160978266933) succeeded in 19s.
+- **50-Client Live WS Load Test & Docker/MySQL Runtime**: Not executed yet (requires a running backend / Docker daemon).
 
 ## Demo Account & Role Instructions
 | Role | Email | Password | How to Use |
@@ -273,8 +274,8 @@ See [`TEST_RESULTS.md`](TEST_RESULTS.md) for the complete log. Summary of **actu
 | G1: Redis Pub/Sub Scaling (2 backend instances) | Implemented | Configured in `docker-compose.scale.yml` + `nginx/nginx-scale.conf` |
 | G2: AI Innings Summary | Implemented | Persisted in `innings_summaries` table |
 | Bonus: PWA, Wicket Alerts, Voice Ask the Match | Implemented | `manifest.json`, `sw.js`, Notification API, Web Speech API |
-| GitHub Push (`bhavanakommineni17/krikbuzz-live`) | Blocked | `git` and `gh` CLI are not installed in this environment; no remote configured |
-| Live Cloud Deployment (Frontend + Backend + DB) | Blocked | Requires Docker/hosting CLI credentials and external account auth |
+| GitHub Push (`bhavanakommineni17/krikbuzz-live`) | **Completed & CI Green** | Public repo pushed (`aff68f73`); both `backend` and `frontend` CI jobs passed |
+| Live Cloud Deployment (Frontend + Backend + DB) | Pending | Connect Vercel / Render / Railway to `bhavanakommineni17/krikbuzz-live` |
 
 ## Known Limitations & Future Improvements
 1. **No Java/Maven/Git/Docker in current shell**: Re-run `mvn test -B`, `docker compose up --build`, GitHub push, and deployment from a workstation with JDK 21, Maven 3.9+, Git, and Docker.
