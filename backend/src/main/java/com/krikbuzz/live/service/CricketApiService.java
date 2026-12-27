@@ -122,11 +122,20 @@ public class CricketApiService {
             );
         }
         if (apiKey.isEmpty()) {
+            Instant now = Instant.now();
+            List<FeedMatchDto> demoFixtures = buildSimulatedShowcaseFixtures(now);
             return new CachedExternalData(
-                    List.of(),
-                    new ExternalApiStatusDto(false, "cricketdata.org (v1)", "NOT_CONFIGURED",
-                            "CRICKET_API_KEY is not configured on the backend server. Only internal simulated match(es) are currently available.", null, cacheTtlSeconds, 0),
-                    Instant.now()
+                    demoFixtures,
+                    new ExternalApiStatusDto(
+                            false,
+                            "Simulated Demo Feed",
+                            "DEMO_MODE",
+                            "Showing clearly labeled simulated Live, Upcoming (with alarms), and Completed matches because CRICKET_API_KEY is not set. Add CRICKET_API_KEY on the backend to switch to real-world cricketdata.org feeds.",
+                            now,
+                            cacheTtlSeconds,
+                            demoFixtures.size()
+                    ),
+                    now
             );
         }
 
@@ -478,5 +487,274 @@ public class CricketApiService {
             case "UPCOMING" -> 1;
             default -> 2;
         };
+    }
+
+    /**
+     * Provides clearly labeled simulated fixtures ONLY when CRICKET_API_KEY is unset,
+     * so every tab (Live, Upcoming with alarms, Completed with scores, International,
+     * League, Domestic, Men's, Women's) works immediately out of the box.
+     */
+    private List<FeedMatchDto> buildSimulatedShowcaseFixtures(Instant now) {
+        // Compute a dynamic ticking offset so simulated live scores progress gently across 30s refreshes
+        int tick = (int) ((now.getEpochSecond() / 30) % 18);
+
+        return List.of(
+                // --- LIVE (Simulated) ---
+                new FeedMatchDto(
+                        "sim-live-eng-sa",
+                        "SIMULATED_DEMO",
+                        "England vs South Africa — 2nd ODI (Simulated)",
+                        "Simulated Bilateral ODI Series",
+                        "ODI",
+                        "INTERNATIONAL",
+                        "MEN",
+                        "LIVE",
+                        String.format("England %d/%d (%.1f ov) • Simulated Live", 198 + tick * 2, 4, 34.0 + (tick % 6) * 0.1),
+                        "Lord's, London (Simulated)",
+                        now.minus(Duration.ofHours(3)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("England", "ENG", null, "#1E3A8A"),
+                        new FeedTeamDto("South Africa", "SA", null, "#15803D"),
+                        List.of(
+                                new FeedScoreDto("South Africa Innings 1", 274, 8, 50.0),
+                                new FeedScoreDto("England Innings 2", 198 + tick * 2, 4, 34.0 + (tick % 6) * 0.1)
+                        ),
+                        null,
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-live-indw-ausw",
+                        "SIMULATED_DEMO",
+                        "India Women vs Australia Women — 1st T20I (Simulated)",
+                        "Simulated Women's T20I Series",
+                        "T20I",
+                        "INTERNATIONAL",
+                        "WOMEN",
+                        "LIVE",
+                        String.format("India Women %d/%d (%.1f ov) • Simulated Live", 112 + tick * 3, 2, 13.0 + (tick % 6) * 0.1),
+                        "DY Patil Stadium, Navi Mumbai (Simulated)",
+                        now.minus(Duration.ofHours(1)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("India Women", "INDW", null, "#2563EB"),
+                        new FeedTeamDto("Australia Women", "AUSW", null, "#CA8A04"),
+                        List.of(
+                                new FeedScoreDto("India Women Innings 1", 112 + tick * 3, 2, 13.0 + (tick % 6) * 0.1)
+                        ),
+                        null,
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-live-mi-csk",
+                        "SIMULATED_DEMO",
+                        "Mumbai vs Chennai — T20 League Clash (Simulated)",
+                        "Simulated Premier T20 League",
+                        "T20",
+                        "LEAGUE",
+                        "MEN",
+                        "LIVE",
+                        String.format("Chennai %d/%d (%.1f ov) • Need %d off %d balls", 142 + tick * 2, 3, 15.0 + (tick % 6) * 0.1, Math.max(4, 38 - tick * 2), Math.max(6, 30 - (tick % 6))),
+                        "Wankhede Stadium, Mumbai (Simulated)",
+                        now.minus(Duration.ofHours(2)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Mumbai", "MUM", null, "#0369A1"),
+                        new FeedTeamDto("Chennai", "CHN", null, "#D97706"),
+                        List.of(
+                                new FeedScoreDto("Mumbai Innings 1", 179, 6, 20.0),
+                                new FeedScoreDto("Chennai Innings 2", 142 + tick * 2, 3, 15.0 + (tick % 6) * 0.1)
+                        ),
+                        null,
+                        null,
+                        now
+                ),
+
+                // --- UPCOMING (Simulated, with dynamic future start times for alarms) ---
+                new FeedMatchDto(
+                        "sim-up-nz-pak",
+                        "SIMULATED_DEMO",
+                        "New Zealand vs Pakistan — 3rd T20I (Simulated)",
+                        "Simulated T20I Series",
+                        "T20I",
+                        "INTERNATIONAL",
+                        "MEN",
+                        "UPCOMING",
+                        "Starts soon • Set an alarm to get notified",
+                        "Eden Park, Auckland (Simulated)",
+                        now.plus(Duration.ofMinutes(45)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("New Zealand", "NZ", null, "#1F2937"),
+                        new FeedTeamDto("Pakistan", "PAK", null, "#166534"),
+                        List.of(),
+                        null,
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-up-engw-saw",
+                        "SIMULATED_DEMO",
+                        "England Women vs South Africa Women — 2nd ODI (Simulated)",
+                        "Simulated Women's Championship",
+                        "ODI",
+                        "INTERNATIONAL",
+                        "WOMEN",
+                        "UPCOMING",
+                        "Scheduled • Alarm available",
+                        "Bristol County Ground (Simulated)",
+                        now.plus(Duration.ofHours(3)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("England Women", "ENGW", null, "#1E40AF"),
+                        new FeedTeamDto("South Africa Women", "SAW", null, "#047857"),
+                        List.of(),
+                        null,
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-up-kar-del",
+                        "SIMULATED_DEMO",
+                        "Karnataka vs Delhi — Domestic One-Day Cup (Simulated)",
+                        "Simulated Domestic Trophy",
+                        "ODI",
+                        "DOMESTIC",
+                        "MEN",
+                        "UPCOMING",
+                        "Scheduled • Alarm available",
+                        "M. Chinnaswamy Stadium, Bengaluru (Simulated)",
+                        now.plus(Duration.ofHours(18)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Karnataka", "KAR", null, "#7C2D12"),
+                        new FeedTeamDto("Delhi", "DEL", null, "#4338CA"),
+                        List.of(),
+                        null,
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-up-syd-per",
+                        "SIMULATED_DEMO",
+                        "Sydney Sixers vs Perth Scorchers — T20 League (Simulated)",
+                        "Simulated Big Bash League",
+                        "T20",
+                        "LEAGUE",
+                        "MEN",
+                        "UPCOMING",
+                        "Scheduled • Alarm available",
+                        "SCG, Sydney (Simulated)",
+                        now.plus(Duration.ofHours(28)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Sydney Sixers", "SIX", null, "#BE185D"),
+                        new FeedTeamDto("Perth Scorchers", "SCO", null, "#C2410C"),
+                        List.of(),
+                        null,
+                        null,
+                        now
+                ),
+
+                // --- COMPLETED (Simulated, with full innings scores & results) ---
+                new FeedMatchDto(
+                        "sim-done-sl-ban",
+                        "SIMULATED_DEMO",
+                        "Sri Lanka vs Bangladesh — 1st T20I (Simulated)",
+                        "Simulated Bilateral T20I Series",
+                        "T20I",
+                        "INTERNATIONAL",
+                        "MEN",
+                        "COMPLETED",
+                        "Sri Lanka won by 6 wickets (Simulated)",
+                        "R. Premadasa Stadium, Colombo (Simulated)",
+                        now.minus(Duration.ofHours(8)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Sri Lanka", "SL", null, "#1D4ED8"),
+                        new FeedTeamDto("Bangladesh", "BAN", null, "#15803D"),
+                        List.of(
+                                new FeedScoreDto("Bangladesh Innings 1", 162, 7, 20.0),
+                                new FeedScoreDto("Sri Lanka Innings 2", 165, 4, 18.2)
+                        ),
+                        "Sri Lanka won by 6 wickets with 10 balls remaining (Simulated)",
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-done-wi-ire",
+                        "SIMULATED_DEMO",
+                        "West Indies vs Ireland — 2nd ODI (Simulated)",
+                        "Simulated ODI Series",
+                        "ODI",
+                        "INTERNATIONAL",
+                        "MEN",
+                        "COMPLETED",
+                        "West Indies won by 34 runs (Simulated)",
+                        "Kensington Oval, Bridgetown (Simulated)",
+                        now.minus(Duration.ofHours(22)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("West Indies", "WI", null, "#7F1D1D"),
+                        new FeedTeamDto("Ireland", "IRE", null, "#16A34A"),
+                        List.of(
+                                new FeedScoreDto("West Indies Innings 1", 296, 6, 50.0),
+                                new FeedScoreDto("Ireland Innings 2", 262, 10, 47.4)
+                        ),
+                        "West Indies won by 34 runs (Simulated)",
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-done-blr-hydw",
+                        "SIMULATED_DEMO",
+                        "Bengaluru Women vs Hyderabad Women — T20 League (Simulated)",
+                        "Simulated Women's T20 League",
+                        "T20",
+                        "LEAGUE",
+                        "WOMEN",
+                        "COMPLETED",
+                        "Bengaluru Women won by 19 runs (Simulated)",
+                        "Narendra Modi Stadium, Ahmedabad (Simulated)",
+                        now.minus(Duration.ofHours(30)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Bengaluru Women", "BLRW", null, "#B91C1C"),
+                        new FeedTeamDto("Hyderabad Women", "HYDW", null, "#EA580C"),
+                        List.of(
+                                new FeedScoreDto("Bengaluru Women Innings 1", 171, 5, 20.0),
+                                new FeedScoreDto("Hyderabad Women Innings 2", 152, 8, 20.0)
+                        ),
+                        "Bengaluru Women won by 19 runs (Simulated)",
+                        null,
+                        now
+                ),
+                new FeedMatchDto(
+                        "sim-done-mum-tam",
+                        "SIMULATED_DEMO",
+                        "Mumbai vs Tamil Nadu — Domestic Championship (Simulated)",
+                        "Simulated Domestic Cup",
+                        "ODI",
+                        "DOMESTIC",
+                        "MEN",
+                        "COMPLETED",
+                        "Mumbai won by 5 wickets (Simulated)",
+                        "MA Chidambaram Stadium, Chennai (Simulated)",
+                        now.minus(Duration.ofHours(40)).toString(),
+                        true,
+                        false,
+                        new FeedTeamDto("Mumbai", "MUM", null, "#1E40AF"),
+                        new FeedTeamDto("Tamil Nadu", "TN", null, "#A16207"),
+                        List.of(
+                                new FeedScoreDto("Tamil Nadu Innings 1", 241, 9, 50.0),
+                                new FeedScoreDto("Mumbai Innings 2", 245, 5, 45.3)
+                        ),
+                        "Mumbai won by 5 wickets (Simulated)",
+                        null,
+                        now
+                )
+        );
     }
 }

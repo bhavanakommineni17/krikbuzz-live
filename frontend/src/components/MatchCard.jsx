@@ -32,10 +32,10 @@ function categoryBadge(match) {
   const parts = [];
   if (match.matchType && match.matchType !== 'MATCH') parts.push(match.matchType);
   if (match.gender === 'WOMEN') parts.push("Women's");
-  if (match.category === 'SIMULATED') parts.push('Simulated');
-  else if (match.category === 'INTERNATIONAL') parts.push('International');
+  if (match.category === 'INTERNATIONAL') parts.push('International');
   else if (match.category === 'LEAGUE') parts.push('League');
   else if (match.category === 'DOMESTIC') parts.push('Domestic');
+  if (match.simulated || match.category === 'SIMULATED') parts.push('Simulated');
   return parts;
 }
 

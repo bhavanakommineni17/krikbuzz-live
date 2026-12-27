@@ -22,7 +22,7 @@ class CricketApiServiceTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void returnsNotConfiguredGracefullyAlongsideInternalDemoMatch() {
+    void returnsSimulatedShowcaseFixturesInDemoModeAlongsideInternalDemoMatch() {
         MatchService matchService = mock(MatchService.class);
         MatchSummaryDto demo = new MatchSummaryDto(
                 "demo", "India vs Australia — Simulated T20 Match",
@@ -36,13 +36,13 @@ class CricketApiServiceTest {
         CricketApiService service = new CricketApiService(matchService, mapper, true, "", "https://api.cricapi.com/v1", 30, 5000);
         MatchFeedResponse feed = service.getMatchFeed();
 
-        assertEquals(1, feed.matches().size());
-        assertEquals(1, feed.counts().live());
-        assertEquals(0, feed.counts().upcoming());
-        assertEquals(0, feed.counts().completed());
+        assertTrue(feed.matches().size() >= 10);
+        assertTrue(feed.counts().live() >= 2);
+        assertTrue(feed.counts().upcoming() >= 3);
+        assertTrue(feed.counts().completed() >= 3);
         assertFalse(feed.externalApi().configured());
-        assertEquals("NOT_CONFIGURED", feed.externalApi().status());
-        assertTrue(feed.matches().get(0).simulated());
+        assertEquals("DEMO_MODE", feed.externalApi().status());
+        assertTrue(feed.matches().stream().allMatch(FeedMatchDto::simulated));
     }
 
     @Test

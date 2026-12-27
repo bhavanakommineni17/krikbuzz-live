@@ -98,7 +98,8 @@ export function filterMatches(matches = [], { status = 'ALL', category = 'ALL', 
     if (status !== 'ALL' && normalizeMatchStatus(m) !== status) return false;
     if (category === 'WOMEN' && m.gender !== 'WOMEN') return false;
     if (category === 'MEN' && m.gender !== 'MEN') return false;
-    if (['INTERNATIONAL', 'LEAGUE', 'DOMESTIC', 'SIMULATED'].includes(category) && m.category !== category) {
+    if (category === 'SIMULATED' && !m.simulated && m.category !== 'SIMULATED') return false;
+    if (['INTERNATIONAL', 'LEAGUE', 'DOMESTIC'].includes(category) && m.category !== category) {
       return false;
     }
     if (q) {

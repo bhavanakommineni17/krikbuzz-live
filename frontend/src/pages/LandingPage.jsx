@@ -155,9 +155,9 @@ export default function LandingPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-extrabold">Active & Scheduled Matches</h2>
-              {externalApi?.status === 'NOT_CONFIGURED' && (
-                <p className="text-xs text-amber-600 dark:text-amber-300 mt-0.5">
-                  External cricket API key not configured yet — showing internal simulated match only.
+              {(externalApi?.status === 'DEMO_MODE' || externalApi?.status === 'NOT_CONFIGURED') && (
+                <p className="text-xs text-sky-600 dark:text-sky-300 mt-0.5">
+                  Demo mode active — showing clearly labeled simulated matches. Add <code>CRICKET_API_KEY</code> on the backend for real-world feeds.
                 </p>
               )}
             </div>

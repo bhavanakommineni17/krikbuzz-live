@@ -236,10 +236,12 @@ export default function MatchesPage() {
 
   const showApiNotice =
     externalApi &&
-    (externalApi.status === 'NOT_CONFIGURED' ||
+    (externalApi.status === 'DEMO_MODE' ||
+      externalApi.status === 'NOT_CONFIGURED' ||
       externalApi.status === 'RATE_LIMITED' ||
       externalApi.status === 'ERROR' ||
       externalApi.status === 'DISABLED');
+  const isDemoMode = externalApi?.status === 'DEMO_MODE';
 
   return (
     <div className="space-y-6">
@@ -281,21 +283,22 @@ export default function MatchesPage() {
       )}
 
       {showApiNotice && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-2.5">
+        <div
+          className={`p-3.5 rounded-xl border text-xs sm:text-sm flex items-start gap-2.5 ${
+            isDemoMode
+              ? 'bg-sky-500/10 border-sky-500/25 text-sky-800 dark:text-sky-200'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200'
+          }`}
+        >
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <div className="font-semibold">
-              External Cricket API Status: {externalApi.status}
-              {externalApi.provider ? ` (${externalApi.provider})` : ''}
+              {isDemoMode
+                ? 'Demo Mode Active — Simulated Live, Upcoming & Completed Fixtures'
+                : `External Cricket API Status: ${externalApi.status}${externalApi.provider ? ` (${externalApi.provider})` : ''}`}
             </div>
             <p className="opacity-90 leading-relaxed">
-              {externalApi.message}{' '}
-              {externalApi.status === 'NOT_CONFIGURED' && (
-                <>
-                  To display real-world live, upcoming (with alarms), and completed match scores, set{' '}
-                  <code>CRICKET_API_KEY</code> on the backend server (never in frontend code).
-                </>
-              )}
+              {externalApi.message}
             </p>
           </div>
         </div>
@@ -620,8 +623,25 @@ export default function MatchesPage() {
               </button>
             )}
 
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+                    try { await Notification.requestPermission(); } catch {}
+                  }
+                  playAlarmChime();
+                  toast.success(`Test alarm chime: ${alarmMatch.title}`, { icon: '🔔' });
+                }}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+              >
+                <BellRing className="w-3.5 h-3.5" /> Test alarm sound
+              </button>
+              <span className="text-[11px] text-slate-400">Saved on this device</span>
+            </div>
+
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Alarms are saved locally on this device and trigger a sound chime, in-app alert, and browser notification when permitted.
+              Alarms trigger a sound chime, in-app alert, and browser notification when permitted (while this app is open).
             </p>
           </div>
         </div>
