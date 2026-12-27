@@ -170,17 +170,24 @@ export default function MatchCard({ match, onSelect, alarm, onOpenAlarm, nowMs }
           )}
         </div>
         <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-          {match.interactive ? 'Live Centre' : match.status === 'COMPLETED' ? 'Score' : 'Details'} <ArrowRight className="w-3.5 h-3.5" />
+          {match.status === 'LIVE' ? 'Live & Scorecard' : match.status === 'COMPLETED' ? 'Scorecard' : 'Details'} <ArrowRight className="w-3.5 h-3.5" />
         </span>
       </div>
     </>
   );
 
+  const primaryHref =
+    match.interactive || match.status === 'LIVE'
+      ? `/match/${encodeURIComponent(match.id)}`
+      : match.status === 'COMPLETED'
+        ? `/match/${encodeURIComponent(match.id)}/scorecard`
+        : null;
+
   return (
     <div className="h-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 flex flex-col hover:border-emerald-500/50 transition-colors shadow-sm overflow-hidden">
-      {match.interactive ? (
+      {primaryHref ? (
         <Link
-          to={`/match/${match.id}`}
+          to={primaryHref}
           className="flex-1 p-5 flex flex-col gap-4 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-t-2xl"
         >
           {innerContent}

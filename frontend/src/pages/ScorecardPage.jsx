@@ -1,12 +1,20 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Radio, ClipboardList } from 'lucide-react';
 import api, { extractErrorMessage } from '../services/api';
+import FeedMatchCentre from '../components/FeedMatchCentre';
 import { saveScorecardCache, loadScorecardCache } from '../utils/formatters';
 
 export default function ScorecardPage() {
   const { id = 'demo' } = useParams();
+  if (id.startsWith('sim-') || id.startsWith('ext-')) {
+    return <FeedMatchCentre matchId={id} initialTab="scorecard" />;
+  }
+  return <InternalScorecardView id={id} />;
+}
+
+function InternalScorecardView({ id }) {
   const [data, setData] = useState(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -60,6 +68,21 @@ export default function ScorecardPage() {
         <button type="button" onClick={load} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-navy-800">
           <RefreshCw className="w-4 h-4" /> Refresh
         </button>
+      </div>
+
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <Link
+          to={`/match/${id}`}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-navy-800"
+        >
+          <Radio className="w-4 h-4" /> Live
+        </Link>
+        <Link
+          to={`/match/${id}/scorecard`}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-navy-950"
+        >
+          <ClipboardList className="w-4 h-4" /> Scorecard
+        </Link>
       </div>
 
       {error && (

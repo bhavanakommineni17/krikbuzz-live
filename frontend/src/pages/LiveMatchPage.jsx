@@ -1,14 +1,22 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Sparkles, Target, MessageSquare, ClipboardList, RefreshCw } from 'lucide-react';
+import { Sparkles, Target, MessageSquare, ClipboardList, RefreshCw, Radio } from 'lucide-react';
 import api, { extractErrorMessage } from '../services/api';
 import { useMatchSocket } from '../hooks/useMatchSocket';
 import ScoreboardHero from '../components/ScoreboardHero';
+import FeedMatchCentre from '../components/FeedMatchCentre';
 import { getDeliveryBadge, formatTime, saveScorecardCache, loadScorecardCache } from '../utils/formatters';
 import { mergeBalls } from '../utils/liveFeed';
 
 export default function LiveMatchPage() {
   const { id = 'demo' } = useParams();
+  if (id.startsWith('sim-') || id.startsWith('ext-')) {
+    return <FeedMatchCentre matchId={id} initialTab="live" />;
+  }
+  return <InternalLiveMatchView id={id} />;
+}
+
+function InternalLiveMatchView({ id }) {
   const [match, setMatch] = useState(null);
   const [score, setScore] = useState(null);
   const [balls, setBalls] = useState([]);
@@ -140,6 +148,21 @@ export default function LiveMatchPage() {
         lastSeq={lastSeq}
         onReconnect={reconnectNow}
       />
+
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <Link
+          to={`/match/${id}`}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-500 text-navy-950"
+        >
+          <Radio className="w-4 h-4" /> Live
+        </Link>
+        <Link
+          to={`/match/${id}/scorecard`}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-navy-800"
+        >
+          <ClipboardList className="w-4 h-4" /> Scorecard
+        </Link>
+      </div>
 
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-5">
