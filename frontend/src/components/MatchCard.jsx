@@ -45,6 +45,26 @@ export default function MatchCard({ match, onSelect, alarm, onOpenAlarm, nowMs }
   const scores = Array.isArray(match.scores) ? match.scores : [];
   const isUpcoming = match.status === 'UPCOMING';
 
+  const scoreForTeam = (team, fallbackIdx) => {
+    const tName = (team?.name || '').toLowerCase();
+    const tShort = (team?.shortName || '').toLowerCase();
+    const matched = scores.filter((s) => {
+      const inn = (s?.inning || '').toLowerCase();
+      return (tName && inn.includes(tName)) || (tShort && inn.startsWith(tShort + ' '));
+    });
+    if (matched.length > 0) return matched[matched.length - 1];
+    // Only fall back by index when no score string names either team
+    const anyNamed = scores.some((s) => {
+      const inn = (s?.inning || '').toLowerCase();
+      const aName = (match.teamA?.name || '').toLowerCase();
+      const bName = (match.teamB?.name || '').toLowerCase();
+      return (aName && inn.includes(aName)) || (bName && inn.includes(bName));
+    });
+    return anyNamed ? null : scores[fallbackIdx] || null;
+  };
+  const teamAScore = scoreForTeam(match.teamA, 0);
+  const teamBScore = scoreForTeam(match.teamB, 1);
+
   const handleAlarmClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -95,11 +115,11 @@ export default function MatchCard({ match, onSelect, alarm, onOpenAlarm, nowMs }
               )}
               <span className="font-bold text-sm truncate">{match.teamA?.name || 'Team A'}</span>
             </div>
-            {scores[0] && (
+            {teamAScore && (
               <span className="font-extrabold text-sm tabular-nums shrink-0">
-                {scores[0].runs ?? 0}/{scores[0].wickets ?? 0}
-                {scores[0].overs != null && (
-                  <span className="text-xs font-medium text-slate-500 ml-1">({scores[0].overs})</span>
+                {teamAScore.runs ?? 0}/{teamAScore.wickets ?? 0}
+                {teamAScore.overs != null && (
+                  <span className="text-xs font-medium text-slate-500 ml-1">({teamAScore.overs})</span>
                 )}
               </span>
             )}
@@ -119,11 +139,11 @@ export default function MatchCard({ match, onSelect, alarm, onOpenAlarm, nowMs }
               )}
               <span className="font-bold text-sm truncate">{match.teamB?.name || 'Team B'}</span>
             </div>
-            {scores[1] && (
+            {teamBScore && (
               <span className="font-extrabold text-sm tabular-nums shrink-0">
-                {scores[1].runs ?? 0}/{scores[1].wickets ?? 0}
-                {scores[1].overs != null && (
-                  <span className="text-xs font-medium text-slate-500 ml-1">({scores[1].overs})</span>
+                {teamBScore.runs ?? 0}/{teamBScore.wickets ?? 0}
+                {teamBScore.overs != null && (
+                  <span className="text-xs font-medium text-slate-500 ml-1">({teamBScore.overs})</span>
                 )}
               </span>
             )}

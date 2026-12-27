@@ -40,7 +40,15 @@ export default function LandingPage() {
 
   const featured = useMemo(() => matches.find((m) => m.interactive) || matches[0] || null, [matches]);
   const counts = useMemo(() => computeCounts(matches), [matches]);
-  const featuredScore = featured?.scores?.[0];
+  const featuredScore = featured?.scores?.[featured.scores.length - 1] || null;
+  const featuredTeamShort = useMemo(() => {
+    if (!featured || !featuredScore) return '';
+    const inn = String(featuredScore.inning || '').toLowerCase();
+    if (featured.teamB?.name && inn.includes(featured.teamB.name.toLowerCase())) {
+      return featured.teamB.shortName;
+    }
+    return featured.teamA?.shortName || '';
+  }, [featured, featuredScore]);
 
   const features = [
     { icon: Radio, title: 'Sub-Second WebSocket', desc: 'Native WebSocket streaming with sequence-cursor reconnect replay so you never miss a ball.' },
@@ -98,7 +106,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-2 flex items-baseline gap-3">
                 <span className="text-4xl font-extrabold tabular-nums">
-                  {featuredScore ? `${featured.teamA?.shortName || ''} ${featuredScore.runs}/${featuredScore.wickets}` : '—/—'}
+                  {featuredScore ? `${featuredTeamShort} ${featuredScore.runs}/${featuredScore.wickets}` : '—/—'}
                 </span>
                 <span className="text-lg font-semibold text-slate-500 tabular-nums">
                   {featuredScore?.overs != null ? `(${featuredScore.overs} ov)` : ''}
